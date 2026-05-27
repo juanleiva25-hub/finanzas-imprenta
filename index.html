@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0f0f1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Finanzas Imprenta</title>
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg:      #0f0f1a;
+    --panel:   #1a1a2e;
+    --card:    #16213e;
+    --card2:   #1e2a45;
+    --accent:  #6c63ff;
+    --accent2: #f5a623;
+    --ok:      #00c896;
+    --danger:  #ff4757;
+    --text:    #f0f0f0;
+    --muted:   #6b7280;
+    --entry:   #0d1b2a;
+    --border:  #2a3a5c;
+    --r:       14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: var(--panel);
+    padding: 16px 20px 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    border-bottom: 2px solid var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .header-icon { font-size: 28px; }
+  .header-title { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; }
+  .header-sub   { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .sync-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--ok);
+    margin-left: auto;
+    animation: pulse 2s infinite;
+  }
+  .sync-dot.offline { background: var(--danger); animation: none; }
+  @keyframes pulse {
+    0%,100% { opacity: 1; } 50% { opacity: 0.3; }
+  }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    background: var(--panel);
+    padding: 0 16px;
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    flex: 1; text-align: center;
+    padding: 12px 8px;
+    font-size: 13px; font-weight: 600;
+    color: var(--muted);
+    border-bottom: 3px solid transparent;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .tab.active { color: var(--accent); border-color: var(--accent); }
+
+  /* ── Contenido ── */
+  .page { display: none; padding: 16px; padding-bottom: 100px; }
+  .page.active { display: block; }
+
+  /* ── Tarjetas de saldo ── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .card-saldo {
+    background: var(--card);
+    border-radius: var(--r);
+    padding: 16px;
+    border: 1px solid var(--border);
+  }
+  .card-saldo.full { grid-column: 1 / -1; }
+  .card-label {
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .card-value {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -1px;
+  }
+  .card-value.ing  { color: var(--ok); }
+  .card-value.egr  { color: var(--danger); }
+  .card-value.sald { color: var(--accent); font-size: 28px; }
+
+  /* ── Lista movimientos ── */
+  .periodo-selector {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .periodo-selector::-webkit-scrollbar { display: none; }
+  .periodo-btn {
+    flex-shrink: 0;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--card);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .periodo-btn.active {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+
+  .mov-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .mov-item {
+    background: var(--card);
+    border-radius: var(--r);
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: slideIn .2s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .mov-icon {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .mov-icon.ing { background: #00c89620; }
+  .mov-icon.egr { background: #ff475720; }
+
+  .mov-info { flex: 1; min-width: 0; }
+  .mov-cat  { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mov-desc { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 2px; }
+  .mov-fecha { font-size: 10px; color: var(--muted); margin-top: 3px; }
+
+  .mov-monto {
+    font-size: 15px;
+    font-weight: 800;
+    font-family: 'DM Mono', monospace;
+    flex-shrink: 0;
+  }
+  .mov-monto.ing { color: var(--ok); }
+  .mov-monto.egr { color: var(--danger); }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+  }
+  .empty-state .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-state p { font-size: 14px; }
+
+  /* ── Formulario ── */
+  .form-card {
+    background: var(--card);
+    border-radius: var(--r);
+    padding: 20px;
+    border: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+  .form-title {
+    font-size: 16px; font-weight: 800;
+    margin-bottom: 20px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .tipo-selector {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .tipo-btn {
+    padding: 14px;
+    border-radius: 10px;
+    border: 2px solid var(--border);
+    background: var(--entry);
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all .2s;
+    text-align: center;
+  }
+  .tipo-btn.ing.active { border-color: var(--ok);     color: var(--ok);    background: #00c89610; }
+  .tipo-btn.egr.active { border-color: var(--danger);  color: var(--danger); background: #ff475710; }
+
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .field input,
+  .field select,
+  .field textarea {
+    width: 100%;
+    background: var(--entry);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color .2s;
+    -webkit-appearance: none;
+  }
+  .field input:focus,
+  .field select:focus,
+  .field textarea:focus { border-color: var(--accent); }
+  .field textarea { resize: none; height: 80px; }
+  .field select option { background: var(--card); }
+
+  /* Monto grande */
+  .monto-input {
+    font-size: 32px !important;
+    font-weight: 800 !important;
+    text-align: center !important;
+    letter-spacing: -1px;
+  }
+  .monto-input.ing { color: var(--ok) !important; }
+  .monto-input.egr { color: var(--danger) !important; }
+
+  /* ── Botón principal ── */
+  .btn-main {
+    width: 100%;
+    padding: 16px;
+    border-radius: var(--r);
+    border: none;
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all .2s;
+    margin-top: 8px;
+  }
+  .btn-main:active { transform: scale(0.97); }
+  .btn-main.ing { background: var(--ok);    color: #0f0f1a; }
+  .btn-main.egr { background: var(--danger); color: white; }
+
+  /* ── FAB ── */
+  .fab-container {
+    position: fixed;
+    bottom: 24px;
+    right: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    z-index: 200;
+  }
+  .fab {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    transition: all .2s;
+  }
+  .fab:active { transform: scale(0.9); }
+  .fab.ing { background: var(--ok);    color: #0f0f1a; }
+  .fab.egr { background: var(--danger); color: white; }
+  .fab-label {
+    background: var(--card);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+  }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    bottom: 90px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--card2);
+    color: var(--text);
+    padding: 12px 20px;
+    border-radius: 24px;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    opacity: 0;
+    transition: all .3s;
+    z-index: 300;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* ── Loading ── */
+  .loading {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 999;
+    gap: 16px;
+  }
+  .loading.hidden { display: none; }
+  .spinner {
+    width: 40px; height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Config ── */
+  .config-section {
+    background: var(--card);
+    border-radius: var(--r);
+    padding: 16px;
+    border: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+  .config-title {
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+  }
+  .btn-sec {
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card2);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: background .2s;
+  }
+  .btn-sec:active { background: var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div class="loading" id="loading">
+  <div class="spinner"></div>
+  <div style="color:var(--muted);font-size:14px;">Conectando...</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Header -->
+<div class="header">
+  <span class="header-icon">💰</span>
+  <div>
+    <div class="header-title">Finanzas</div>
+    <div class="header-sub">IMPRENTA</div>
+  </div>
+  <div class="sync-dot" id="syncDot" title="Sincronizado"></div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" data-tab="inicio" onclick="switchTab('inicio')">📊 Inicio</div>
+  <div class="tab" data-tab="movimientos" onclick="switchTab('movimientos')">📋 Movimientos</div>
+  <div class="tab" data-tab="nuevo" onclick="switchTab('nuevo')">➕ Nuevo</div>
+</div>
+
+<!-- ═══ TAB: INICIO ═══ -->
+<div class="page active" id="page-inicio">
+  <div class="cards-grid" style="margin-top:4px;">
+    <div class="card-saldo full">
+      <div class="card-label">Saldo actual</div>
+      <div class="card-value sald" id="saldo-total">$ 0,00</div>
+    </div>
+    <div class="card-saldo">
+      <div class="card-label">Ingresos</div>
+      <div class="card-value ing" id="total-ing">$ 0,00</div>
+    </div>
+    <div class="card-saldo">
+      <div class="card-label">Egresos</div>
+      <div class="card-value egr" id="total-egr">$ 0,00</div>
+    </div>
+  </div>
+
+  <!-- Período selector para inicio -->
+  <div class="periodo-selector" id="periodo-inicio">
+    <div class="periodo-btn active" data-p="diario"   onclick="setPeriodo('diario')">Hoy</div>
+    <div class="periodo-btn"        data-p="semanal"  onclick="setPeriodo('semanal')">Semana</div>
+    <div class="periodo-btn"        data-p="mensual"  onclick="setPeriodo('mensual')">Mes</div>
+    <div class="periodo-btn"        data-p="anual"    onclick="setPeriodo('anual')">Año</div>
+    <div class="periodo-btn"        data-p="todo"     onclick="setPeriodo('todo')">Todo</div>
+  </div>
+
+  <!-- Mini gráfico SVG -->
+  <div class="config-section" style="padding:12px 10px 8px;">
+    <div class="config-title" style="margin-bottom:8px;">Ingresos vs Egresos</div>
+    <svg id="mini-chart" width="100%" height="120" style="overflow:visible;"></svg>
+  </div>
+
+  <!-- Últimos movimientos -->
+  <div style="font-size:12px;font-family:'DM Mono',monospace;color:var(--muted);
+              text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px;">
+    Últimos movimientos
+  </div>
+  <div class="mov-list" id="lista-recientes"></div>
+</div>
+
+<!-- ═══ TAB: MOVIMIENTOS ═══ -->
+<div class="page" id="page-movimientos">
+  <div class="periodo-selector" id="periodo-movs" style="margin-top:4px;">
+    <div class="periodo-btn active" data-p="diario"  onclick="setPeriodoMovs('diario')">Hoy</div>
+    <div class="periodo-btn"        data-p="semanal" onclick="setPeriodoMovs('semanal')">Semana</div>
+    <div class="periodo-btn"        data-p="mensual" onclick="setPeriodoMovs('mensual')">Mes</div>
+    <div class="periodo-btn"        data-p="anual"   onclick="setPeriodoMovs('anual')">Año</div>
+    <div class="periodo-btn"        data-p="todo"    onclick="setPeriodoMovs('todo')">Todo</div>
+  </div>
+
+  <!-- Filtro tipo -->
+  <div style="display:flex;gap:8px;margin-bottom:14px;">
+    <button class="periodo-btn active" id="ft-todos"    onclick="setFiltroTipo('todos')">Todos</button>
+    <button class="periodo-btn"        id="ft-ingreso"  onclick="setFiltroTipo('ingreso')">✅ Ingresos</button>
+    <button class="periodo-btn"        id="ft-egreso"   onclick="setFiltroTipo('egreso')">🔴 Egresos</button>
+  </div>
+
+  <div class="mov-list" id="lista-movimientos"></div>
+</div>
+
+<!-- ═══ TAB: NUEVO ═══ -->
+<div class="page" id="page-nuevo">
+  <div class="form-card" style="margin-top:4px;">
+    <div class="form-title">➕ Nuevo movimiento</div>
+
+    <div class="tipo-selector">
+      <div class="tipo-btn ing active" id="btn-ing" onclick="setTipo('ingreso')">
+        ✅ Ingreso
+      </div>
+      <div class="tipo-btn egr" id="btn-egr" onclick="setTipo('egreso')">
+        🔴 Egreso
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Monto</label>
+      <input type="number" id="f-monto" class="monto-input ing"
+             placeholder="0.00" inputmode="decimal" step="0.01" min="0">
+    </div>
+
+    <div class="field">
+      <label>Categoría</label>
+      <select id="f-cat"></select>
+    </div>
+
+    <div class="field">
+      <label>Fecha</label>
+      <input type="date" id="f-fecha">
+    </div>
+
+    <div class="field">
+      <label>Cliente (opcional)</label>
+      <select id="f-cliente">
+        <option value="">— Sin cliente —</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Descripción (opcional)</label>
+      <textarea id="f-desc" placeholder="Ej: Lona banner 3x2m para empresa X"></textarea>
+    </div>
+
+    <div class="field">
+      <label>Nº Comprobante (opcional)</label>
+      <input type="text" id="f-comp" placeholder="0001">
+    </div>
+
+    <button class="btn-main ing" id="btn-guardar" onclick="guardarMovimiento()">
+      💾 Guardar ingreso
+    </button>
+  </div>
+</div>
+
+<!-- FAB acceso rápido desde otras tabs -->
+<div class="fab-container" id="fab-container">
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span class="fab-label">Egreso</span>
+    <button class="fab egr" onclick="irNuevo('egreso')">−</button>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span class="fab-label">Ingreso</span>
+    <button class="fab ing" onclick="irNuevo('ingreso')">+</button>
+  </div>
+</div>
+
+<!-- Firebase SDK -->
+<script type="module">
+import { initializeApp }          from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, addDoc, onSnapshot,
+         query, orderBy, deleteDoc, doc, Timestamp }
+       from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// ══════════════════════════════════════════════════════════════════
+//  ⚠️  REEMPLAZÁ ESTOS VALORES CON LOS DE TU PROYECTO FIREBASE
+//     (ver CONFIGURAR_FIREBASE.txt para instrucciones paso a paso)
+// ══════════════════════════════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyDq2kYt8NC2IbEW_ggKZQiIBZvbe1FjSfs",
+  authDomain: "finanzas-imprenta.firebaseapp.com",
+  projectId: "finanzas-imprenta",
+  storageBucket: "finanzas-imprenta.firebasestorage.app",
+  messagingSenderId: "89935429235",
+  appId: "1:89935429235:web:1f4454f52a1f3a06137406"
+};
+// ══════════════════════════════════════════════════════════════════
+
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
+
+// Estado global
+let movimientos    = [];
+let categorias     = { ingreso: [], egreso: [] };
+let clientes       = [];
+let periodoActivo  = "mensual";
+let periodoMovsAct = "mensual";
+let filtroTipo     = "todos";
+let tipoForm       = "ingreso";
+
+// ── Cargar categorías y clientes desde localStorage (sincronizados por la PC)
+function cargarLocales() {
+  try {
+    const c = localStorage.getItem("fin_categorias");
+    if (c) categorias = JSON.parse(c);
+  } catch(e) {}
+  try {
+    const cl = localStorage.getItem("fin_clientes");
+    if (cl) clientes = JSON.parse(cl);
+  } catch(e) {}
+}
+
+// ── Escuchar movimientos en tiempo real desde Firestore ──────────────────
+const q = query(collection(db,"movimientos"), orderBy("ts","desc"));
+onSnapshot(q,
+  snap => {
+    movimientos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    document.getElementById("loading").classList.add("hidden");
+    document.getElementById("syncDot").className = "sync-dot";
+    renderTodo();
+  },
+  err => {
+    console.error(err);
+    document.getElementById("loading").classList.add("hidden");
+    document.getElementById("syncDot").className = "sync-dot offline";
+    showToast("⚠ Sin conexión — modo offline");
+  }
+);
+
+// ── Guardar movimiento ────────────────────────────────────────────────────
+window.guardarMovimiento = async function() {
+  const monto = parseFloat(document.getElementById("f-monto").value);
+  if (!monto || monto <= 0) { showToast("⚠ Ingresá un monto válido"); return; }
+
+  const cat   = document.getElementById("f-cat").value;
+  const fecha = document.getElementById("f-fecha").value;
+  const cli   = document.getElementById("f-cliente").value;
+  const desc  = document.getElementById("f-desc").value.trim();
+  const comp  = document.getElementById("f-comp").value.trim();
+
+  if (!fecha) { showToast("⚠ Seleccioná una fecha"); return; }
+
+  const btn = document.getElementById("btn-guardar");
+  btn.disabled = true; btn.textContent = "Guardando...";
+
+  try {
+    await addDoc(collection(db,"movimientos"), {
+      tipo: tipoForm, monto, categoria: cat,
+      fecha: fecha, cliente: cli,
+      descripcion: desc, comprobante: comp,
+      ts: Timestamp.now()
+    });
+    showToast("✔ Guardado correctamente");
+    limpiarForm();
+    switchTab("inicio");
+  } catch(e) {
+    showToast("⚠ Error al guardar");
+    console.error(e);
+  }
+  btn.disabled = false;
+  btn.textContent = `💾 Guardar ${tipoForm}`;
+};
+
+// ── Eliminar movimiento ───────────────────────────────────────────────────
+window.eliminarMov = async function(id) {
+  if (!confirm("¿Eliminar este movimiento?")) return;
+  try {
+    await deleteDoc(doc(db,"movimientos",id));
+    showToast("🗑 Eliminado");
+  } catch(e) {
+    showToast("⚠ Error al eliminar");
+  }
+};
+
+// ── Filtrar por período ───────────────────────────────────────────────────
+function filtrarPeriodo(movs, periodo) {
+  const hoy = new Date();
+  hoy.setHours(23,59,59,999);
+  return movs.filter(m => {
+    const fd = new Date(m.fecha + "T00:00:00");
+    if (periodo === "diario") {
+      const ini = new Date(); ini.setHours(0,0,0,0);
+      return fd >= ini && fd <= hoy;
+    }
+    if (periodo === "semanal") {
+      const lun = new Date();
+      lun.setDate(lun.getDate() - lun.getDay() + (lun.getDay()===0?-6:1));
+      lun.setHours(0,0,0,0);
+      return fd >= lun && fd <= hoy;
+    }
+    if (periodo === "mensual") {
+      return fd.getFullYear()===hoy.getFullYear() && fd.getMonth()===hoy.getMonth();
+    }
+    if (periodo === "anual") return fd.getFullYear()===hoy.getFullYear();
+    return true;
+  });
+}
+
+// ── Render ────────────────────────────────────────────────────────────────
+function renderTodo() {
+  renderInicio();
+  renderMovimientos();
+  poblarForm();
+}
+
+function fmtMonto(n) {
+  return "$ " + n.toLocaleString("es-AR",{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+function renderInicio() {
+  const movs = filtrarPeriodo(movimientos, periodoActivo);
+  const ing  = movs.filter(m=>m.tipo==="ingreso").reduce((a,m)=>a+m.monto,0);
+  const egr  = movs.filter(m=>m.tipo==="egreso" ).reduce((a,m)=>a+m.monto,0);
+  const sald = ing - egr;
+
+  document.getElementById("total-ing").textContent   = fmtMonto(ing);
+  document.getElementById("total-egr").textContent   = fmtMonto(egr);
+  const sEl = document.getElementById("saldo-total");
+  sEl.textContent = fmtMonto(sald);
+  sEl.style.color = sald >= 0 ? "var(--ok)" : "var(--danger)";
+
+  // Últimos 5
+  const recientes = movimientos.slice(0,5);
+  document.getElementById("lista-recientes").innerHTML =
+    recientes.length ? recientes.map(movHTML).join("") :
+    `<div class="empty-state"><div class="empty-icon">📭</div><p>Sin movimientos aún</p></div>`;
+
+  renderMiniChart(movs);
+}
+
+function renderMovimientos() {
+  let movs = filtrarPeriodo(movimientos, periodoMovsAct);
+  if (filtroTipo !== "todos") movs = movs.filter(m=>m.tipo===filtroTipo);
+  const el = document.getElementById("lista-movimientos");
+  el.innerHTML = movs.length ? movs.map(movHTML).join("") :
+    `<div class="empty-state"><div class="empty-icon">📭</div><p>Sin movimientos en este período</p></div>`;
+}
+
+function movHTML(m) {
+  const esIng = m.tipo === "ingreso";
+  const signo = esIng ? "+" : "-";
+  const fecha  = m.fecha ? m.fecha.split("-").reverse().join("/") : "";
+  return `
+  <div class="mov-item" onclick="eliminarMov('${m.id}')">
+    <div class="mov-icon ${esIng?'ing':'egr'}">${esIng?'✅':'🔴'}</div>
+    <div class="mov-info">
+      <div class="mov-cat">${m.categoria || '—'}</div>
+      <div class="mov-desc">${m.cliente||''} ${m.descripcion?'· '+m.descripcion.slice(0,30):''}</div>
+      <div class="mov-fecha">${fecha}</div>
+    </div>
+    <div class="mov-monto ${esIng?'ing':'egr'}">${signo}${fmtMonto(m.monto)}</div>
+  </div>`;
+}
+
+// ── Mini gráfico SVG ──────────────────────────────────────────────────────
+function renderMiniChart(movs) {
+  const svg = document.getElementById("mini-chart");
+  const W   = svg.clientWidth || 300;
+  const H   = 100;
+  const grupos = {};
+
+  movs.forEach(m => {
+    const k = m.fecha ? m.fecha.slice(0,7) : "?";
+    if (!grupos[k]) grupos[k] = {ing:0,egr:0};
+    grupos[k][m.tipo==="ingreso"?"ing":"egr"] += m.monto;
+  });
+
+  const keys = Object.keys(grupos).sort();
+  if (!keys.length) { svg.innerHTML = ""; return; }
+
+  const maxV = Math.max(...keys.map(k=>Math.max(grupos[k].ing,grupos[k].egr)),1);
+  const n = keys.length;
+  const bw = Math.max((W/n)*0.3,3);
+  const gap = W/n;
+
+  let bars = "";
+  keys.forEach((k,i) => {
+    const x = i*gap + gap/2;
+    const hi = (grupos[k].ing/maxV)*(H-10);
+    const he = (grupos[k].egr/maxV)*(H-10);
+    bars += `<rect x="${x-bw-1}" y="${H-hi}" width="${bw}" height="${hi}" fill="#00c896" rx="2"/>`;
+    bars += `<rect x="${x+1}"    y="${H-he}" width="${bw}" height="${he}" fill="#ff4757" rx="2"/>`;
+    if (n <= 6) bars += `<text x="${x}" y="${H+14}" text-anchor="middle" fill="#6b7280" font-size="9">${k.slice(5)}</text>`;
+  });
+
+  svg.setAttribute("viewBox",`0 0 ${W} ${H+16}`);
+  svg.innerHTML = bars;
+}
+
+// ── Form helpers ──────────────────────────────────────────────────────────
+function poblarForm() {
+  cargarLocales();
+  actualizarCats();
+  const sel = document.getElementById("f-cliente");
+  sel.innerHTML = `<option value="">— Sin cliente —</option>`;
+  clientes.forEach(c => {
+    const o = document.createElement("option");
+    o.value = c.nombre||c; o.textContent = c.nombre||c;
+    sel.appendChild(o);
+  });
+  // Fecha hoy
+  const hoy = new Date();
+  document.getElementById("f-fecha").value =
+    hoy.toISOString().split("T")[0];
+}
+
+function actualizarCats() {
+  const sel = document.getElementById("f-cat");
+  sel.innerHTML = "";
+  const cats = categorias[tipoForm] || [];
+  cats.forEach(c => {
+    const o = document.createElement("option");
+    o.value = c; o.textContent = c; sel.appendChild(o);
+  });
+}
+
+function limpiarForm() {
+  document.getElementById("f-monto").value = "";
+  document.getElementById("f-desc").value  = "";
+  document.getElementById("f-comp").value  = "";
+  const hoy = new Date();
+  document.getElementById("f-fecha").value = hoy.toISOString().split("T")[0];
+}
+
+// ── Tipo de movimiento ────────────────────────────────────────────────────
+window.setTipo = function(tipo) {
+  tipoForm = tipo;
+  document.getElementById("btn-ing").className = "tipo-btn ing" + (tipo==="ingreso"?" active":"");
+  document.getElementById("btn-egr").className = "tipo-btn egr" + (tipo==="egreso"?" active":"");
+  const m = document.getElementById("f-monto");
+  m.className = "monto-input " + tipo;
+  const g = document.getElementById("btn-guardar");
+  g.className = "btn-main " + tipo;
+  g.textContent = `💾 Guardar ${tipo}`;
+  actualizarCats();
+};
+
+// ── Tabs ──────────────────────────────────────────────────────────────────
+window.switchTab = function(tab) {
+  document.querySelectorAll(".tab").forEach(t =>
+    t.classList.toggle("active", t.dataset.tab===tab));
+  document.querySelectorAll(".page").forEach(p =>
+    p.classList.toggle("active", p.id==="page-"+tab));
+  document.getElementById("fab-container").style.display =
+    tab==="nuevo" ? "none" : "flex";
+};
+
+window.irNuevo = function(tipo) {
+  switchTab("nuevo");
+  setTipo(tipo);
+};
+
+// ── Período ───────────────────────────────────────────────────────────────
+window.setPeriodo = function(p) {
+  periodoActivo = p;
+  document.querySelectorAll("#periodo-inicio .periodo-btn").forEach(b =>
+    b.classList.toggle("active", b.dataset.p===p));
+  renderInicio();
+};
+
+window.setPeriodoMovs = function(p) {
+  periodoMovsAct = p;
+  document.querySelectorAll("#periodo-movs .periodo-btn").forEach(b =>
+    b.classList.toggle("active", b.dataset.p===p));
+  renderMovimientos();
+};
+
+window.setFiltroTipo = function(t) {
+  filtroTipo = t;
+  ["todos","ingreso","egreso"].forEach(x =>
+    document.getElementById("ft-"+x).classList.toggle("active",x===t));
+  renderMovimientos();
+};
+
+// ── Toast ─────────────────────────────────────────────────────────────────
+window.showToast = function(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"),2800);
+};
+
+// Init
+cargarLocales();
+</script>
+</body>
+</html>
